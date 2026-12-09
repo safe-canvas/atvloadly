@@ -585,7 +585,8 @@
             "button": {
                 "certificate": "Сертификаты",
                 "devices": "Устройства",
-                "logout": "Выйти"
+                "logout": "Выйти",
+                "app_ids": "App ID"
             },
             "empty": "Аккаунты не найдены"
         },
@@ -623,6 +624,37 @@
         "toast": {
             "saved": "Источник сохранён",
             "untracked": "Отслеживание {{name}} прекращено"
+        }
+    },
+    "app_id": {
+        "modal": {
+            "title": "App ID - {{email}}"
+        },
+        "available": "Доступно App ID: {{available}} из {{max}}",
+        "heading": {
+            "apps": "App ID по приложениям",
+            "app_ids": "Зарегистрированные App ID"
+        },
+        "table": {
+            "header": {
+                "count": "App ID",
+                "app_id": "App ID",
+                "used_by": "Используется",
+                "expiration": "Срок действия"
+            },
+            "no_apps": "Нет приложений, установленных с этой учётной записью",
+            "empty": "App ID не найдены",
+            "unknown_owner": "Другое приложение или инструмент"
+        },
+        "delete": {
+            "title": "Удалить App ID",
+            "confirm": "Удалить этот App ID? Действие необратимо. Приложение, которому он ещё нужен, зарегистрирует новый при следующей установке.",
+            "cancel": "Отмена",
+            "button": "Удалить"
+        },
+        "toast": {
+            "delete_success": "App ID удалён",
+            "delete_failed": "Не удалось удалить App ID"
         }
     },
     "certificate": {

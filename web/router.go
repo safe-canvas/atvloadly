@@ -179,6 +179,34 @@ func route(fi *fiber.App) {
 		return c.Status(http.StatusOK).JSON(apiSuccess(devices))
 	})
 
+	api.Get("/accounts/appids", func(c *fiber.Ctx) error {
+		email := c.Query("email")
+		if email == "" {
+			return c.Status(http.StatusOK).JSON(apiError("email is required"))
+		}
+		appIDs, err := service.GetAccountAppIDs(email)
+		if err != nil {
+			return c.Status(http.StatusOK).JSON(apiError(err.Error()))
+		}
+		return c.Status(http.StatusOK).JSON(apiSuccess(appIDs))
+	})
+
+	// Deleting an App ID signs in to Apple, so it is a synchronous call: the
+	// answer reports whether it was removed.
+	api.Post("/accounts/appids/delete", func(c *fiber.Ctx) error {
+		var req struct {
+			Email   string `json:"email"`
+			AppIDID string `json:"app_id_id"`
+		}
+		if err := c.BodyParser(&req); err != nil {
+			return c.Status(http.StatusOK).JSON(apiError("Invalid argument"))
+		}
+		if err := manager.DeleteAppID(strings.TrimSpace(req.Email), strings.TrimSpace(req.AppIDID)); err != nil {
+			return c.Status(http.StatusOK).JSON(apiError(err.Error()))
+		}
+		return c.Status(http.StatusOK).JSON(apiSuccess(true))
+	})
+
 	api.Post("/accounts/devices/delete", func(c *fiber.Ctx) error {
 		var req struct {
 			Email    string `json:"email"`

@@ -2,6 +2,7 @@ package manager
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -109,6 +110,82 @@ func (am *AccountManager) GetAccountDevices(email string) ([]model.AccountDevice
 	}
 
 	return devices, nil
+}
+
+// GetAccountAppIDs lists the App IDs of the account and its App ID budget.
+func (am *AccountManager) GetAccountAppIDs(email string) (*model.AccountAppIDs, error) {
+	output, err := exec.NewCommand("plumesign", "account", "app-ids", "-u", email, "--json").
+		WithDir(app.Config.Server.DataDir).
+		WithEnv(GetRunEnvs()).
+		Output()
+	if err != nil {
+		log.Err(err).Msgf("Error getting app IDs for %s", email)
+		return nil, err
+	}
+	return parseAccountAppIDs(output)
+}
+
+func parseAccountAppIDs(output []byte) (*model.AccountAppIDs, error) {
+	var appIDs struct {
+		TeamID            string `json:"team_id"`
+		MaxQuantity       *int   `json:"max_quantity"`
+		AvailableQuantity *int   `json:"available_quantity"`
+		AppIDs            []struct {
+			ID             string  `json:"id"`
+			Identifier     string  `json:"identifier"`
+			Name           *string `json:"name"`
+			Platform       *string `json:"platform"`
+			Wildcard       bool    `json:"wildcard"`
+			ExpirationDate *string `json:"expiration_date"`
+		} `json:"app_ids"`
+	}
+	if err := json.Unmarshal(output, &appIDs); err != nil {
+		return nil, fmt.Errorf("parse app IDs: %w", err)
+	}
+
+	result := &model.AccountAppIDs{
+		TeamID:            appIDs.TeamID,
+		MaxQuantity:       appIDs.MaxQuantity,
+		AvailableQuantity: appIDs.AvailableQuantity,
+		AppIDs:            make([]model.AccountAppID, 0, len(appIDs.AppIDs)),
+	}
+	for _, v := range appIDs.AppIDs {
+		result.AppIDs = append(result.AppIDs, model.AccountAppID{
+			ID:             v.ID,
+			Identifier:     v.Identifier,
+			Name:           valueOf(v.Name),
+			Platform:       valueOf(v.Platform),
+			Wildcard:       v.Wildcard,
+			ExpirationDate: valueOf(v.ExpirationDate),
+		})
+	}
+	return result, nil
+}
+
+func valueOf(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}
+
+// DeleteAppID removes one App ID from the team of the account. An App ID left
+// behind by a removed app keeps occupying the App ID budget of the account, so
+// deleting it is the only way to free it. The call signs in to Apple, so the
+// caller waits for it.
+func (am *AccountManager) DeleteAppID(email, appIDID string) error {
+	if email == "" || appIDID == "" {
+		return fmt.Errorf("an account and an App ID are required")
+	}
+	_, err := exec.NewCommand("plumesign", "account", "delete-app-id", "-u", email, "--app-id-id", appIDID).
+		WithDir(app.Config.Server.DataDir).
+		WithEnv(GetRunEnvs()).
+		CombinedOutput()
+	if err != nil {
+		log.Err(err).Msgf("Error deleting app ID %s for %s", appIDID, email)
+		return err
+	}
+	return nil
 }
 
 func (am *AccountManager) DeleteAccountDevice(email, deviceID string) error {

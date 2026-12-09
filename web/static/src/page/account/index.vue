@@ -16,7 +16,7 @@
             <th>{{ $t("home.table.header.operate") }}</th>
           </tr>
         </thead>
-        <tbody class="bg-base-100">
+        <tbody>
           <tr v-if="loading" class="atv-state-row">
             <td colspan="3" class="text-center">
               <span class="loading loading-spinner loading-md"></span>
@@ -33,6 +33,8 @@
                 }}</button>
                 <button type="button" class="btn btn-sm btn-ghost atv-account-action"
                   @click="openDeviceModal(email)">{{ $t("account.table.button.devices") }}</button>
+                <button type="button" class="btn btn-sm btn-ghost atv-account-action"
+                  @click="openAppIDModal(email)">{{ $t("account.table.button.app_ids") }}</button>
                 <Popper placement="top" arrow="true">
                   <template #content="{ close }">
                     <div class="flex flex-col gap-y-2">
@@ -97,7 +99,7 @@
               <th>{{ $t("home.table.header.operate") }}</th>
             </tr>
           </thead>
-          <tbody class="bg-base-100">
+          <tbody>
             <tr v-if="certLoading" class="atv-state-row">
               <td colspan="4" class="text-center">
                 <span class="loading loading-spinner loading-md"></span>
@@ -204,7 +206,7 @@
               <th>{{ $t("home.table.header.operate") }}</th>
             </tr>
           </thead>
-          <tbody class="bg-base-100">
+          <tbody>
             <tr v-if="deviceLoading" class="atv-state-row">
               <td colspan="4" class="text-center">
                 <span class="loading loading-spinner loading-md"></span>
@@ -269,7 +271,120 @@
       </div>
     </dialog>
 
-    <!-- Import Modal -->
+    <!-- App ID Modal -->
+    <dialog
+      id="app_id_modal"
+      class="modal"
+      :class="{ 'modal-open': showAppIDModal }"
+    >
+      <div class="modal-box w-11/12 max-w-5xl">
+        <h3 class="font-bold text-lg mb-4">
+          {{ $t("app_id.modal.title", { email: currentAccountEmail }) }}
+        </h3>
+
+        <div v-if="appIDLoading" class="text-center py-4">
+          <span class="loading loading-spinner loading-md"></span>
+        </div>
+        <template v-else-if="appIDs">
+          <p v-if="appIDs.available_quantity != null" class="mb-4">
+            {{
+              $t("app_id.available", {
+                available: appIDs.available_quantity,
+                max: appIDs.max_quantity ?? "—",
+              })
+            }}
+          </p>
+
+          <h4 class="font-bold mb-2">{{ $t("app_id.heading.apps") }}</h4>
+          <table class="table w-full atv-responsive-table mb-6">
+            <thead>
+              <tr>
+                <th>{{ $t("home.table.header.app") }}</th>
+                <th>{{ $t("app_id.table.header.count") }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="app in appIDs.apps" :key="app.installed_app_id">
+                <td>
+                  <div class="font-bold">{{ app.name }}</div>
+                  <div class="text-sm opacity-50">{{ app.device }}</div>
+                </td>
+                <td class="atv-field" :data-label="$t('app_id.table.header.count')">{{ app.count }}</td>
+              </tr>
+              <tr v-if="appIDs.apps.length === 0" class="atv-state-row">
+                <td colspan="2" class="text-center">{{ $t("app_id.table.no_apps") }}</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <h4 class="font-bold mb-2">{{ $t("app_id.heading.app_ids") }}</h4>
+          <table class="table w-full atv-responsive-table atv-app-id-table">
+            <thead>
+              <tr>
+                <th>{{ $t("app_id.table.header.app_id") }}</th>
+                <th>{{ $t("app_id.table.header.used_by") }}</th>
+                <th>{{ $t("app_id.table.header.expiration") }}</th>
+                <th>{{ $t("home.table.header.operate") }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="appID in appIDs.app_ids" :key="appID.id">
+                <td class="break-all">
+                  <div class="font-bold">{{ appID.name || appID.identifier }}</div>
+                  <div class="text-sm opacity-50">{{ appID.identifier }}</div>
+                </td>
+                <td class="atv-field" :data-label="$t('app_id.table.header.used_by')">{{ appIDOwners(appID) }}</td>
+                <td class="atv-field" :data-label="$t('app_id.table.header.expiration')">{{ formatDate(appID.expiration_date) }}</td>
+                <td class="atv-action-cell">
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-ghost atv-account-action atv-account-action--danger"
+                    :disabled="deletingAppID !== ''"
+                    @click="confirmDeleteAppID(appID)"
+                  >
+                    <span v-if="deletingAppID === appID.id" class="loading loading-spinner loading-xs"></span>
+                    <template v-else>{{ $t("app_id.delete.button") }}</template>
+                  </button>
+                </td>
+              </tr>
+              <tr v-if="appIDs.app_ids.length === 0" class="atv-state-row">
+                <td colspan="4" class="text-center">{{ $t("app_id.table.empty") }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </template>
+
+        <div class="modal-action">
+          <button class="btn" @click="showAppIDModal = false">
+            {{ $t("common.button.close") }}
+          </button>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- App ID Delete Confirmation -->
+    <dialog
+      id="app_id_delete_modal"
+      class="modal"
+      :class="{ 'modal-open': pendingDeleteAppID !== null }"
+    >
+      <div class="modal-box">
+        <h3 class="font-bold text-lg">{{ $t("app_id.delete.title") }}</h3>
+        <p class="py-4">{{ $t("app_id.delete.confirm") }}</p>
+        <p class="pb-4">
+          <code class="break-all">{{ pendingDeleteAppID?.identifier }}</code>
+        </p>
+        <div class="modal-action">
+          <button class="btn" :disabled="deletingAppID !== ''" @click="pendingDeleteAppID = null">
+            {{ $t("app_id.delete.cancel") }}
+          </button>
+          <button class="btn btn-error" :disabled="deletingAppID !== ''" @click="deleteAppID">
+            {{ $t("app_id.delete.button") }}
+          </button>
+        </div>
+      </div>
+    </dialog>
+
     <dialog
       id="import_modal"
       class="modal"
@@ -355,6 +470,7 @@ import PersonIcon from "@/assets/icons/person.badge.plus.svg";
 </script>
 <script>
 import api from "@/api/api";
+import dayjs from "dayjs";
 import { toast } from "vue3-toastify";
 import Login from "@/components/Login.vue";
 import SigningIdentities from "@/page/account/SigningIdentities.vue";
@@ -373,6 +489,14 @@ export default {
       showDeviceModal: false,
       devices: [],
       deviceLoading: false,
+      showAppIDModal: false,
+      appIDs: null,
+      appIDLoading: false,
+      // The App ID the confirmation dialog asks about, null when it is closed.
+      pendingDeleteAppID: null,
+      // The id of the App ID being deleted: its row shows a spinner and the
+      // buttons are disabled until the engine answers.
+      deletingAppID: "",
       showExportModal: false,
       exportPassword: "",
       exportingCert: null,
@@ -487,6 +611,62 @@ export default {
           }
         });
       close?.();
+    },
+    openAppIDModal(email) {
+      this.currentAccountEmail = email;
+      this.appIDs = null;
+      this.showAppIDModal = true;
+      this.fetchAppIDs(email);
+    },
+    fetchAppIDs(email) {
+      this.appIDLoading = true;
+      return api
+        .getAccountAppIDs({ email: email })
+        .then((res) => {
+          this.appIDs = res.data || null;
+        })
+        .finally(() => {
+          this.appIDLoading = false;
+        });
+    },
+    // confirmDeleteAppID opens the confirmation of a deletion. Deleting an App
+    // ID cannot be undone, and an app that still needs it registers a new one
+    // on its next install.
+    confirmDeleteAppID(appID) {
+      this.pendingDeleteAppID = appID;
+    },
+    // deleteAppID removes the App ID the confirmation dialog shows and reads
+    // the account again, so the budget and the list reflect it.
+    deleteAppID() {
+      const appID = this.pendingDeleteAppID;
+      if (!appID || this.deletingAppID !== "") {
+        return;
+      }
+      this.deletingAppID = appID.id;
+      api
+        .deleteAppID({ email: this.currentAccountEmail, app_id_id: appID.id })
+        .then(() => {
+          toast.success(this.$t("app_id.toast.delete_success"));
+          this.pendingDeleteAppID = null;
+          this.fetchAppIDs(this.currentAccountEmail);
+        })
+        .catch((err) => {
+          toast.error(err?.message || this.$t("app_id.toast.delete_failed"));
+        })
+        .finally(() => {
+          this.deletingAppID = "";
+        });
+    },
+    appIDOwners(appID) {
+      const ids = appID.installed_app_ids || [];
+      if (ids.length === 0) return this.$t("app_id.table.unknown_owner");
+      const names = this.appIDs.apps
+        .filter((app) => ids.includes(app.installed_app_id))
+        .map((app) => app.name);
+      return [...new Set(names)].join(", ");
+    },
+    formatDate(value) {
+      return value ? dayjs(value).format("YYYY-MM-DD") : "—";
     },
     openExportModal(cert) {
       this.exportingCert = cert;

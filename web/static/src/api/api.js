@@ -49,6 +49,25 @@ export default {
       params,
     });
   },
+  getAccountAppIDs: (params) => {
+    return request({
+      url: "/api/accounts/appids",
+      method: "get",
+      timeout: 30000,
+      params,
+    });
+  },
+  // Deleting an App ID signs in to Apple, so it needs the long timeout of the
+  // other engine calls. The caller presents the failure itself.
+  deleteAppID: (data) => {
+    return request({
+      url: "/api/accounts/appids/delete",
+      method: "post",
+      timeout: 120000,
+      silent: true,
+      data,
+    });
+  },
   deleteAccountDevice: (data) => {
     return request({
       url: "/api/accounts/devices/delete",
