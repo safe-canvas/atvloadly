@@ -48,6 +48,17 @@ func InitConfig(path string, debug bool) (*Configuration, error) {
 			log.Warnf("Ignoring invalid ZEROCONF_ENABLED=%q, want true or false", v)
 		}
 	}
+	// Same for MCP_ENABLED and MCP_TOKEN.
+	if v := os.Getenv("MCP_ENABLED"); v != "" {
+		if enabled, err := strconv.ParseBool(v); err == nil {
+			configuration.MCP.Enabled = enabled
+		} else {
+			log.Warnf("Ignoring invalid MCP_ENABLED=%q, want true or false", v)
+		}
+	}
+	if v := os.Getenv("MCP_TOKEN"); v != "" {
+		configuration.MCP.Token = v
+	}
 	Config = &configuration
 
 	if debug {
@@ -132,7 +143,7 @@ func InitDb(conf *Configuration) error {
 	if conf.Db.Path == "" {
 		conf.Db.Path = cfg.AppDataDir()
 	}
-	if err := db.Open(conf.Db).AutoMigrate(&model.InstalledApp{}, &model.SigningIdentity{}, &model.SavedSource{}, &model.AccountProfile{}); err != nil {
+	if err := db.Open(conf.Db).AutoMigrate(&model.InstalledApp{}, &model.SigningIdentity{}, &model.SavedSource{}, &model.AccountProfile{}, &model.AppBackup{}); err != nil {
 		return err
 	}
 

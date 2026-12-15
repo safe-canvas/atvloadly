@@ -18,7 +18,7 @@
 
 <div align="center">
 
-English | [Français](docs/readme/README_fr.md) | [Italiano](docs/readme/README_it.md) | [Svenska](docs/readme/README_sv.md) | [中文](docs/readme/README_cn.md) | [Српски (ћирилица)](docs/readme/README_sr.md) | [Srpski (latinica)](docs/readme/README_sr_Latn.md) | [Русский](docs/readme/README_ru.md) | [Tiếng Việt](docs/readme/README_vi.md)
+English | [Deutsch](docs/readme/README_de.md) | [Français](docs/readme/README_fr.md) | [Italiano](docs/readme/README_it.md) | [Svenska](docs/readme/README_sv.md) | [中文](docs/readme/README_cn.md) | [Српски (ћирилица)](docs/readme/README_sr.md) | [Srpski (latinica)](docs/readme/README_sr_Latn.md) | [Русский](docs/readme/README_ru.md) | [Tiếng Việt](docs/readme/README_vi.md)
 
 </div>
 
@@ -160,7 +160,7 @@ The private keys are stored encrypted with a deployment key file (`signing.key_f
 
 - `/healthcheck`: Return service health status (200 indicates normal, 503 indicates that an app has expired).
 
-- `/mcp`: MCP service api, streamable http transport, can connect to AI Agent to install or refresh apps.
+- `/mcp`: MCP service api, streamable http transport, can connect to AI Agent to install or refresh apps. Set `mcp.enabled: false` (or `MCP_ENABLED=false`) to turn it off, or `mcp.token` (`MCP_TOKEN`) to require `Authorization: Bearer <token>`.
 
 
 ## How to build

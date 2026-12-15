@@ -40,6 +40,7 @@
   },
   "nav": {
     "settings": "Inställningar",
+    "activity": "Aktivitet",
     "tools": "Verktyg",
     "laboratory": "Laboratorium",
     "language": "Svenska",
@@ -89,12 +90,51 @@
           "cancel": "Avbryt",
           "confirm": "Bekräfta"
         }
+      },
+      "backup_confirm": {
+          "title": "Säkerhetskopiera {{name}}?",
+          "warning": "Stäng appen på enheten först, annars kan dess data inte säkerhetskopieras. Säkerhetskopian sparas på den här datorn; du kan säkerhetskopiera flera gånger och välja en när du återställer."
+      },
+      "restore_confirm": {
+          "title": "Återställa data för {{name}}?",
+          "warning": "Den valda säkerhetskopian skriver över appens nuvarande data. Appen installeras inte om."
+      },
+      "restore_pick": {
+          "title": "Välj en säkerhetskopia för {{name}}",
+          "warning": "Välj säkerhetskopian att återställa. Appens nuvarande data skrivs över.",
+          "empty": "Inga säkerhetskopior tillgängliga."
+      },
+      "backup_restore": {
+          "title": "Säkerhetskopiering och återställning för {{name}}",
+                "manage": "Hantera",
+                "manage_warning": "Hantera sparade säkerhetskopior. Ta bort säkerhetskopior du inte behöver.",
+                "download": "Ladda ned"
+      },
+      "operation": {
+          "backup_title": "Säkerhetskopierar {{name}}",
+          "restore_title": "Återställer {{name}}",
+          "queued": "I kö…",
+          "success": "Klart",
+          "failed": "Åtgärden misslyckades",
+          "execute": "Utför",
+          "canceled": "Avbrutet",
+          "cancel": "Avbryt",
+          "canceling": "Avbryter…",
+          "close": "Stäng",
+          "step": {
+              "prepare": "Förbereder",
+              "backup": "Säkerhetskopierar data",
+              "pack": "Packa säkerhetskopian",
+              "restore": "Återställer data"
+          }
       }
     },
     "toast": {
       "refresh_app_started": "Förnyelse av {{name}} har startat",
       "installing_app": "Installerar {{name}}…",
       "reinstall_app_started": "Ominstallation av {{name}} har startat",
+      "backup_failed": "Säkerhetskopieringen misslyckades. Se loggen för detaljer.",
+      "restore_failed": "Återställningen misslyckades. Se loggen för detaljer.",
       "update_started": "Uppdatering av {{name}} till {{version}} har startat",
       "updates_available": "Nya versioner tillgängliga: {{count}}",
       "check_errors": "Källor som inte kunde kontrolleras: {{count}}",
@@ -147,6 +187,8 @@
       },
       "refresh_date_format": {
         "installing_tips": "Installerar…",
+        "backing_up_tips": "Säkerhetskopierar...",
+        "restoring_tips": "Återställer...",
         "seconds_one": "För {{num}} sekund sedan",
         "seconds": "För {{num}} sekunder sedan",
         "miniutes_one": "För {{num}} minut sedan",
@@ -162,7 +204,9 @@
         "reinstall": "Installera om",
         "update": "Uppdatera",
         "more": "Mer",
-        "confirm_delete": "Bekräfta borttagning"
+        "confirm_delete": "Bekräfta borttagning",
+        "backup": "Säkerhetskopiera",
+        "restore": "Återställ"
       },
       "tips": {
         "view_log": "Klicka för att visa installationsloggen",
@@ -736,6 +780,37 @@
       "delete_success": "Enheten har tagits bort",
       "delete_failed": "Kunde inte ta bort enheten"
     }
+  },
+  "activity": {
+    "title": "Installationsaktivitet",
+    "description": "Följ pågående installationer och läs sparade loggar.",
+    "running": "{{count}} pågår",
+    "idle": "Inga pågående jobb",
+    "filters": "Filter för installationsloggar",
+    "live": "Live",
+    "recent": "Senaste",
+    "all": "Alla installationsloggar",
+    "search": "Sök installationer",
+    "refresh": "Uppdatera aktivitet",
+    "installations": "Installationer",
+    "no_matches": "Inga installationer matchar sökningen.",
+    "no_live": "Inga installationer pågår.",
+    "no_history": "Inga installationsloggar är tillgängliga ännu.",
+    "unknown_app": "Okänd app",
+    "unknown_device": "Okänd enhet",
+    "installing": "Installerar",
+    "selected_log": "Vald installationslogg",
+    "choose_log": "Välj en installation",
+    "choose_log_hint": "Liveutdata visas här medan installationen pågår.",
+    "follow": "Följ utdata",
+    "loading": "Läser in logg…",
+    "load_more": "Läs in fler loggar",
+    "no_log": "Ingen sparad logg finns för installationen.",
+    "new_install_log": "Den nya installationen har ännu ingen sparad apppost. Liveutdata visas på installationssidan.",
+    "success": "Klart",
+    "failed": "Misslyckades",
+    "cancelled": "Avbruten",
+    "unknown_status": "Okänt resultat"
   },
   "tools": {
     "ssdp": {

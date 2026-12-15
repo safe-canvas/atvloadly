@@ -302,6 +302,14 @@ export default {
     });
   },
 
+  getActivityLogs: (params) => {
+    return request({
+      url: "/api/activity/logs",
+      method: "get",
+      params,
+    });
+  },
+
   deleteApp: (id) => {
     return request({
       url: `/api/apps/${id}/delete`,
@@ -327,6 +335,49 @@ export default {
   reinstallApp: (id) => {
     return request({
       url: `/api/apps/${id}/reinstall`,
+      method: "post",
+    });
+  },
+
+  backupApp: (id) => {
+    return request({
+      url: `/api/apps/${id}/backup`,
+      method: "post",
+    });
+  },
+
+  restoreApp: (id, backupId) => {
+    return request({
+      url: `/api/apps/${id}/restore`,
+      method: "post",
+      data: { backup_id: backupId },
+    });
+  },
+
+  getAppBackups: (id) => {
+    return request({
+      url: `/api/apps/${id}/backups`,
+      method: "get",
+    });
+  },
+
+  deleteAppBackup: (id, backupId) => {
+    return request({
+      url: `/api/apps/${id}/backups/${backupId}/delete`,
+      method: "post",
+    });
+  },
+
+  getOperationProgress: (id) => {
+    return request({
+      url: `/api/apps/${id}/operation-progress`,
+      method: "get",
+    });
+  },
+
+  cancelOperation: (id) => {
+    return request({
+      url: `/api/apps/${id}/operation-cancel`,
       method: "post",
     });
   },
