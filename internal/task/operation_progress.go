@@ -3,6 +3,7 @@ package task
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/bitxeno/atvloadly/internal/manager"
 )
@@ -28,6 +29,7 @@ const (
 const (
 	OperationStepQueued  = "queued"
 	OperationStepPrepare = "prepare"
+	OperationStepScan    = "scan"
 	OperationStepBackup  = "backup"
 	OperationStepPack    = "pack"
 	OperationStepRestore = "restore"
@@ -85,7 +87,8 @@ func GetOperationProgress(appID uint) (OperationProgress, bool) {
 // app on the device is never changed by a backup, so every backup step is
 // cancelable; a restore never is.
 func backupStepCancelable(step string) bool {
-	return step == OperationStepQueued || step == OperationStepPrepare || step == OperationStepBackup || step == OperationStepPack
+	return step == OperationStepQueued || step == OperationStepPrepare || step == OperationStepScan ||
+		step == OperationStepBackup || step == OperationStepPack
 }
 
 // CancelOperation interrupts the app's dequeued or running backup operation
@@ -134,13 +137,34 @@ func (t *Task) markOperationCanceled(appID uint) {
 	t.setOperationProgress(appID, p)
 }
 
+// backupProgressStep returns the step a backup engine event belongs to. A
+// backup scans the container before copying it, which is its own step in the
+// dialog: scanning only reads metadata, so it can take minutes on a container
+// of many small files. A restore has no such step, because it counts the
+// unpacked local tree instead.
+func backupProgressStep(p manager.AppProgress) string {
+	if p.Stage == "scan" {
+		return OperationStepScan
+	}
+	return OperationStepBackup
+}
+
 // appProgressDetail formats the counters of a plumesign progress event for
 // the dialog, e.g. "123/456 · 12.3 MB / 45.6 MB".
 func appProgressDetail(p manager.AppProgress) string {
 	switch p.Stage {
 	case "scan":
+		// The pre-walk reports the counters it has counted so far and only
+		// knows the totals once it finishes.
 		if p.TotalFiles > 0 {
 			return fmt.Sprintf("%d · %s", p.TotalFiles, formatByteCount(p.TotalBytes))
+		}
+		if p.DoneFiles > 0 {
+			detail := fmt.Sprintf("%d · %s", p.DoneFiles, formatByteCount(p.DoneBytes))
+			if dir := shortScanPath(p.Path); dir != "" {
+				detail += " · " + dir
+			}
+			return detail
 		}
 		return ""
 	case "clean":
@@ -150,6 +174,40 @@ func appProgressDetail(p manager.AppProgress) string {
 	default:
 		return ""
 	}
+}
+
+// Bounds of the path the scan step shows. The dialog is narrow and a container
+// path can be a hundred characters of cache directory names, so the path is cut
+// both by segment count and by length: it must stay on one line.
+const (
+	maxScanPathSegments = 3
+	maxScanPathLength   = 40
+)
+
+// shortScanPath shortens a container-relative path to its first segments plus
+// an ellipsis, e.g. "Library/Caches/WebKit/…". The entry's own name is dropped
+// first, so a deep cache directory still names the folders the user knows. A
+// single long segment is cut by length so the result always fits one line.
+func shortScanPath(path string) string {
+	if path == "" {
+		return ""
+	}
+	segments := strings.Split(path, "/")
+	if len(segments) > maxScanPathSegments {
+		path = strings.Join(segments[:maxScanPathSegments], "/") + "/…"
+	}
+	return truncateRunes(path, maxScanPathLength)
+}
+
+// truncateRunes cuts s to at most max runes, ending with an ellipsis when
+// something was removed. It counts runes, not bytes, so a path of non-ASCII
+// names is not cut mid-character.
+func truncateRunes(s string, max int) string {
+	runes := []rune(s)
+	if len(runes) <= max {
+		return s
+	}
+	return string(runes[:max-1]) + "…"
 }
 
 func formatByteCount(n int64) string {

@@ -636,16 +636,18 @@ func (t *Task) runBackup(ctx context.Context, v model.InstalledApp, onStep func(
 	}
 	defer func() { _ = os.RemoveAll(stagingDir) }()
 
+	// The engine's first event is the scan of the container, so start on that
+	// step: announcing the copy step here would show it and then jump back.
 	if onStep != nil {
-		onStep(OperationStepBackup, -1, "")
+		onStep(OperationStepScan, -1, "")
 	}
 	backupProgress := func(p manager.AppProgress) {
 		if onStep != nil {
-			onStep(OperationStepBackup, p.Percent(), appProgressDetail(p))
+			onStep(backupProgressStep(p), p.Percent(), appProgressDetail(p))
 		}
 	}
 	if err := manager.BackupApp(ctx, dev, bundleID, stagingDir, backupProgress); err != nil {
-		return nil, fmt.Errorf("backup failed (close the app on the device first, then retry): %w", err)
+		return nil, fmt.Errorf("backup failed: %w", err)
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -669,7 +671,7 @@ func (t *Task) runBackup(ctx context.Context, v model.InstalledApp, onStep func(
 		_ = os.Remove(archivePath)
 		return nil, err
 	}
-	backup := &model.AppBackup{AppID: v.ID, FileName: name, Size: info.Size()}
+	backup := &model.AppBackup{AppID: v.ID, FileName: name, Size: info.Size(), AppVersion: v.Version}
 	if err := service.CreateAppBackup(backup); err != nil {
 		_ = os.Remove(archivePath)
 		return nil, fmt.Errorf("save backup record: %w", err)
@@ -741,6 +743,8 @@ func (t *Task) runRestore(item TaskItem, onStep func(step string, percent int, d
 	if err := manager.ExtractBackupArchive(context.Background(), archivePath, stagingDir); err != nil {
 		return fmt.Errorf("unpack backup failed: %w", err)
 	}
+	// A restore has no scan step: it counts the unpacked local tree, which is
+	// instant, so its only step is the copy back into the container.
 	if onStep != nil {
 		onStep(OperationStepRestore, -1, "")
 	}

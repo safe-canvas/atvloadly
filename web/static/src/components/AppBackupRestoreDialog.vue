@@ -73,7 +73,9 @@
                   ></progress>
                   <span v-if="progress.percent >= 0" class="text-xs">{{ progress.percent }}%</span>
                 </div>
-                <div v-if="progress.detail" class="text-xs opacity-70">{{ progress.detail }}</div>
+                <div v-if="progress.detail" class="atv-operation-detail text-xs opacity-70">
+                  {{ progress.detail }}
+                </div>
               </template>
             </div>
           </li>
@@ -96,10 +98,16 @@
                 :value="b.id"
               />
               <span>{{ formatDate(b.created_at) }}</span>
+              <span v-if="b.app_version" class="text-xs opacity-60">· v{{ b.app_version }}</span>
               <span class="text-xs opacity-60">· {{ formatSize(b.size) }}</span>
             </label>
           </li>
         </ul>
+        <div v-if="selectedVersionMismatch" class="alert alert-warning atv-restore-warning">
+          <span class="whitespace-normal break-words">{{
+            $t("home.dialog.restore_pick.version_mismatch", selectedVersionMismatch)
+          }}</span>
+        </div>
         <ul v-if="phase !== 'idle' && operation === 'restore'" class="atv-operation-steps">
           <li
             v-for="(step, i) in restoreSteps"
@@ -126,7 +134,9 @@
                   ></progress>
                   <span v-if="progress.percent >= 0" class="text-xs">{{ progress.percent }}%</span>
                 </div>
-                <div v-if="progress.detail" class="text-xs opacity-70">{{ progress.detail }}</div>
+                <div v-if="progress.detail" class="atv-operation-detail text-xs opacity-70">
+                  {{ progress.detail }}
+                </div>
               </template>
             </div>
           </li>
@@ -143,6 +153,7 @@
         <ul v-else class="atv-restore-list">
           <li v-for="b in backups" :key="b.id" class="flex items-center gap-2">
             <span>{{ formatDate(b.created_at) }}</span>
+            <span v-if="b.app_version" class="text-xs opacity-60">· v{{ b.app_version }}</span>
             <span class="text-xs opacity-60">· {{ formatSize(b.size) }}</span>
             <span class="flex-1"></span>
             <a class="btn btn-ghost btn-xs" :href="downloadUrl(b)" :download="b.file_name">
@@ -164,7 +175,7 @@
           <span>{{ $t("home.dialog.operation.success") }}</span>
         </div>
         <div v-if="phase === 'error'" class="alert alert-error atv-operation-result">
-          <span class="whitespace-normal break-words">{{
+          <span class="atv-operation-error whitespace-normal break-words">{{
             progress.error || $t("home.dialog.operation.failed")
           }}</span>
         </div>
@@ -228,6 +239,7 @@ export default {
       operation: "backup",
       appID: 0,
       appName: "",
+      appVersion: "",
       tab: "backup",
       backups: [],
       selectedID: 0,
@@ -242,10 +254,19 @@ export default {
       return this.phase === "running";
     },
     backupSteps() {
-      return ["prepare", "backup", "pack"];
+      return ["prepare", "scan", "backup", "pack"];
     },
     restoreSteps() {
       return ["prepare", "restore"];
+    },
+    // selectedVersionMismatch reports whether the picked backup was taken from
+    // a different version of the app than the one installed now. Restoring
+    // such data can leave the app unable to read it.
+    selectedVersionMismatch() {
+      const backup = this.backups.find((b) => b.id === this.selectedID);
+      if (!backup || !backup.app_version || !this.appVersion) return null;
+      if (backup.app_version === this.appVersion) return null;
+      return { from: backup.app_version, to: this.appVersion };
     },
     runningTitle() {
       if (this.operation === "backup") {
@@ -261,6 +282,7 @@ export default {
     open(options) {
       this.appID = options.appID;
       this.appName = options.appName || "";
+      this.appVersion = options.appVersion || "";
       this.phase = "idle";
       this.operation = "backup";
       this.tab = "backup";
@@ -447,7 +469,28 @@ export default {
   align-items: center;
   gap: 0.5rem;
 }
+/* One line: a scan path is shortened on the host, and this keeps any other
+   detail from wrapping the step. */
+.atv-operation-detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .atv-operation-result {
   margin-top: 0.5rem;
+}
+.atv-restore-warning {
+  margin: 0.5rem 0;
+  font-size: 0.8125rem;
+}
+.atv-operation-error {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-height: 40vh;
+  overflow-y: auto;
+  text-align: left;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 </style>

@@ -2,6 +2,7 @@ package manager
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -14,12 +15,13 @@ import (
 	"github.com/bitxeno/atvloadly/internal/model"
 )
 
-// Timeouts for the app backup/restore commands. Copying a data container can
-// be slow on a large app; the commands themselves are quick compared to a
-// signing run.
+// Timeouts for the app backup/restore commands. A data container is copied
+// file by file over house_arrest, so a container of many small files (a
+// gigabyte of caches, say) takes far longer than its size suggests: budget
+// hours, not the minutes a signing run needs.
 const (
-	backupTimeout  = 30 * time.Minute
-	restoreTimeout = 30 * time.Minute
+	backupTimeout  = 3 * time.Hour
+	restoreTimeout = 3 * time.Hour
 )
 
 // appDeviceArgs builds the --ip/--port/--udid options of an `app` subcommand.
@@ -85,7 +87,7 @@ func BackupApp(ctx context.Context, dev *model.Device, bundleID, backupDir strin
 	out, err := runAppCommandProgress(ctx, args, backupTimeout, onProgress)
 	if err != nil {
 		log.Err(err).Msgf("Error backing up app %s", bundleID)
-		return fmt.Errorf("%s: %w", out, err)
+		return appCommandError(out, err)
 	}
 	return nil
 }
@@ -107,9 +109,16 @@ func RestoreApp(ctx context.Context, dev *model.Device, bundleID, backupDir stri
 	out, err := runAppCommandProgress(ctx, args, restoreTimeout, onProgress)
 	if err != nil {
 		log.Err(err).Msgf("Error restoring app %s", bundleID)
-		return fmt.Errorf("%s: %w", out, err)
+		return appCommandError(out, err)
 	}
 	return nil
+}
+
+// appCommandError returns the error to report for a failed `plumesign app ...`
+// command. The command output is mostly its log lines (timestamps, modules),
+// so only the engine's own "Error:" message is kept for the dialog.
+func appCommandError(output string, err error) error {
+	return errors.New(engineErrorSummary(output, err))
 }
 
 // CleanupBackupStaging removes the staging directory a canceled `app backup`
