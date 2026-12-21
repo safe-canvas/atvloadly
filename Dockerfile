@@ -8,15 +8,17 @@ ARG TARGETOS
 ARG TARGETARCH
 RUN echo "I'm building for $TARGETPLATFORM"
 
-# Install dependencies
-RUN apt-get update && apt-get -y install \
-    wget unzip libavahi-compat-libdnssd-dev curl
+# Install dependencies. tzdata supports timezone updates.
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get -y install \
+    wget unzip libavahi-compat-libdnssd-dev curl tzdata \
+    && rm -rf /var/lib/apt/lists/*
 
 RUN case ${TARGETARCH} in \
          "amd64")  PKG_ARCH=x86_64  ;; \
          "arm64")  PKG_ARCH=aarch64  ;; \
     esac \
-    && cd /tmp \
+    && mkdir /tmp/usbmuxd2 \
+    && cd /tmp/usbmuxd2 \
     && wget https://github.com/bitxeno/usbmuxd2/releases/download/v0.0.4/usbmuxd2-ubuntu-${PKG_ARCH}.tar.gz \
     && tar zxf usbmuxd2-ubuntu-${PKG_ARCH}.tar.gz \
     && dpkg -i ./libusb_1.0.26-1_${PKG_ARCH}.deb \
@@ -26,7 +28,9 @@ RUN case ${TARGETARCH} in \
     && dpkg -i ./libimobiledevice-glue_1.3.0-1_${PKG_ARCH}.deb \
     && dpkg -i ./libusbmuxd_2.3.0-1_${PKG_ARCH}.deb \
     && dpkg -i ./libimobiledevice_1.3.1-1_${PKG_ARCH}.deb \
-    && dpkg -i ./usbmuxd2_1.0.0-1_${PKG_ARCH}.deb
+    && dpkg -i ./usbmuxd2_1.0.0-1_${PKG_ARCH}.deb \
+    && cd / \
+    && rm -rf /tmp/usbmuxd2
 
 # Install PlumeImpactor
 RUN case ${TARGETARCH} in \
@@ -34,7 +38,7 @@ RUN case ${TARGETARCH} in \
          "arm64")  PKG_ARCH=aarch64  ;; \
     esac \
     && cd /tmp \
-    && wget https://github.com/bitxeno/PlumeImpactor/releases/download/v2.7.1-patch.19/plumesign-linux-${PKG_ARCH}.tar.gz \
+    && wget https://github.com/bitxeno/PlumeImpactor/releases/download/v2.7.1-patch.20/plumesign-linux-${PKG_ARCH}.tar.gz \
     && tar zxf plumesign-linux-${PKG_ARCH}.tar.gz \
     && mv plumesign-linux-${PKG_ARCH} /usr/bin/plumesign \
     && chmod +x /usr/bin/plumesign
@@ -58,9 +62,6 @@ RUN mkdir -p /keep \
     && mv DeveloperDiskImages-main /keep/DeveloperDiskImages \
     && rm -rf /keep/DeveloperDiskImages/iOS_DDI \
     && rm -rf /keep/DeveloperDiskImages/.gitignore
-
-# Install tzdata to support timezone updates.
-RUN DEBIAN_FRONTEND=noninteractive apt-get -y install tzdata
 
 # Clear apt cache and temporary data to reduce image size.
 RUN apt-get clean
