@@ -48,7 +48,7 @@ func InitConfig(path string, debug bool) (*Configuration, error) {
 			log.Warnf("Ignoring invalid ZEROCONF_ENABLED=%q, want true or false", v)
 		}
 	}
-	// Same for MCP_ENABLED and MCP_TOKEN.
+	// Same for MCP_ENABLED, MCP_TOKEN and CHECK_ORIGIN.
 	if v := os.Getenv("MCP_ENABLED"); v != "" {
 		if enabled, err := strconv.ParseBool(v); err == nil {
 			configuration.MCP.Enabled = enabled
@@ -58,6 +58,13 @@ func InitConfig(path string, debug bool) (*Configuration, error) {
 	}
 	if v := os.Getenv("MCP_TOKEN"); v != "" {
 		configuration.MCP.Token = v
+	}
+	if v := os.Getenv("CHECK_ORIGIN"); v != "" {
+		if enabled, err := strconv.ParseBool(v); err == nil {
+			configuration.Server.CheckOrigin = enabled
+		} else {
+			log.Warnf("Ignoring invalid CHECK_ORIGIN=%q, want true or false", v)
+		}
 	}
 	Config = &configuration
 
@@ -87,7 +94,7 @@ func InitSettings(conf *Configuration, debug bool) (*SettingsConfiguration, erro
 	if err := c.BindStruct(&settings); err != nil {
 		return nil, err
 	}
-	go startSaveSettingsJob(path)
+	settingsPath = path
 	Settings = &settings
 
 	if debug {
@@ -146,8 +153,25 @@ func InitDb(conf *Configuration) error {
 	if err := db.Open(conf.Db).AutoMigrate(&model.InstalledApp{}, &model.SigningIdentity{}, &model.SavedSource{}, &model.AccountProfile{}, &model.AppBackup{}); err != nil {
 		return err
 	}
+	if err := dropPasswordColumn(); err != nil {
+		log.Err(err).Msg("Failed to remove the stored Apple ID passwords")
+	}
 
 	return nil
+}
+
+// dropPasswordColumn removes the column that held the Apple ID password of each
+// app before v0.3.0. SQLite leaves the old values in the file when a column is
+// dropped, so the file is rebuilt as well.
+func dropPasswordColumn() error {
+	store := db.Store()
+	if !store.Migrator().HasColumn(&model.InstalledApp{}, "password") {
+		return nil
+	}
+	if err := store.Exec("ALTER TABLE installed_apps DROP COLUMN password").Error; err != nil {
+		return err
+	}
+	return store.Exec("VACUUM").Error
 }
 
 func InitLanguage(lang string) {

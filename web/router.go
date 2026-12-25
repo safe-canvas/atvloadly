@@ -30,6 +30,7 @@ import (
 	"github.com/gofiber/contrib/websocket"
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/adaptor"
+	"github.com/gofiber/fiber/v2/middleware/compress"
 	"github.com/gofiber/fiber/v2/middleware/filesystem"
 	"github.com/robfig/cron/v3"
 )
@@ -42,6 +43,7 @@ func route(fi *fiber.App) {
 	}
 
 	fi.Use("/", preventDocumentCaching)
+	fi.Use("/assets", compress.New(), cacheAssets)
 	fi.Use("/", filesystem.New(filesystem.Config{
 		Root: http.FS(StaticAssets()),
 	}))
@@ -339,7 +341,9 @@ func route(fi *fiber.App) {
 			}
 			app.Settings.Notification = merged.Notification
 		case "network":
-			app.Settings.Network = settings.Network
+			if err := saveNetworkSettings(settings); err != nil {
+				return c.Status(http.StatusOK).JSON(apiError(err.Error()))
+			}
 		case "advanced":
 			app.Settings.Advanced = settings.Advanced
 			// Apply the new debug mode to the running process immediately.
@@ -1282,7 +1286,7 @@ func route(fi *fiber.App) {
 		title := c.Query("title")
 		desc := c.Query("desc")
 
-		if err := notify.Send(title, desc); err != nil {
+		if err := notify.Send(notify.Notification{Event: notify.EventMessage, Title: title, Message: desc}); err != nil {
 			return c.Status(http.StatusOK).JSON(apiError(err.Error()))
 		} else {
 			return c.Status(http.StatusOK).JSON(apiSuccess(true))
@@ -1306,7 +1310,7 @@ func route(fi *fiber.App) {
 			settings = merged
 		}
 
-		if err := notify.SendWithConfig("atvloadly", "test message", settings); err != nil {
+		if err := notify.SendWithConfig(notify.Notification{Event: notify.EventTest, Title: "atvloadly", Message: "test message"}, settings); err != nil {
 			return c.Status(http.StatusOK).JSON(apiError(err.Error()))
 		} else {
 			return c.Status(http.StatusOK).JSON(apiSuccess(true))
@@ -1336,4 +1340,16 @@ func preventDocumentCaching(c *fiber.Ctx) error {
 	}
 
 	return c.Next()
+}
+
+// cacheAssets lets browsers keep the files in /assets: Vite puts a hash of the
+// contents in their names, so a new build uses new names.
+func cacheAssets(c *fiber.Ctx) error {
+	if err := c.Next(); err != nil {
+		return err
+	}
+	if c.Response().StatusCode() == http.StatusOK {
+		c.Set(fiber.HeaderCacheControl, "public, max-age=31536000, immutable")
+	}
+	return nil
 }

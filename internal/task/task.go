@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"time"
@@ -119,8 +120,14 @@ type BatchInfo struct {
 	TotalCount   int
 	SuccessCount int
 	FailedApps   []FailedAppInfo
-	UpdatedApps  []string // localized "updated to" lines of successful source updates
+	UpdatedApps  []UpdatedAppInfo
 	Notify       bool
+}
+
+// UpdatedAppInfo is a successful source update.
+type UpdatedAppInfo struct {
+	AppName string
+	Version string
 }
 
 type FailedAppInfo struct {
@@ -151,7 +158,7 @@ func (t *Task) RunSchedule() error {
 		return err
 	}
 
-	// Recover keeps a panicking job (a refresh or an update check) from
+	// Recover keeps a panicking job (a refresh, update or release check) from
 	// taking the whole service down.
 	next := cron.New(cron.WithChain(cron.Recover(cron.DefaultLogger)))
 	if _, err := next.AddFunc(app.Settings.Task.CrodTime, t.runScheduled); err != nil {
@@ -161,9 +168,12 @@ func (t *Task) RunSchedule() error {
 		if _, err := next.AddFunc(updateCheckSpec(hours), t.CheckUpdates); err != nil {
 			return err
 		}
-		if _, err := next.AddFunc(updateCheckSpec(hours), CheckRelease); err != nil {
-			return err
-		}
+	}
+	// Release checks are independent of the app update interval: turning off
+	// app update checks must not silence new-release notifications or hide
+	// the release banner and the desktop tray update entry.
+	if _, err := next.AddFunc(releaseCheckSpec, CheckRelease); err != nil {
+		return err
 	}
 	// The install page stages uploads and source downloads that only it
 	// releases; an abandoned page leaves them behind.
@@ -199,6 +209,7 @@ func (t *Task) startLocked() {
 	if hours := app.Settings.Update.CheckInterval; hours > 0 {
 		log.Infof("App update check scheduled task has started, time: %s", updateCheckSpec(hours))
 	}
+	log.Infof("Release check scheduled task has started, time: %s", releaseCheckSpec)
 	t.c.Start()
 
 	// Register device connection callback to automatically refresh the application when the device is connected
@@ -402,8 +413,7 @@ func (t *Task) runQueue() {
 	for {
 		select {
 		case v := <-t.InstallAppQueue:
-			t.tryInstallApp(v)
-			t.InstallingApps.Delete(v.Key)
+			t.runItem(v, t.tryInstallApp)
 
 			// Next execution delayed by 10 seconds.
 			time.Sleep(10 * time.Second)
@@ -520,6 +530,34 @@ func (t *Task) tryInstallApp(item TaskItem) {
 
 	// Track batch progress and send aggregated notification
 	t.trackBatchProgress(item, success, err)
+}
+
+// runItem runs one queued item and records a panic as a failure of that item.
+// The queue has a single worker without a recovering caller, so the panic would
+// stop the whole service.
+func (t *Task) runItem(item TaskItem, run func(TaskItem)) {
+	defer t.InstallingApps.Delete(item.Key)
+	defer func() {
+		e := recover()
+		if e == nil {
+			return
+		}
+		log.Errorf("panic while processing %s: %v\n%s", item.App.IpaName, e, debug.Stack())
+		err := fmt.Errorf("internal error: %v", e)
+		switch item.Operation {
+		case OpBackup, OpAutoBackup, OpRestore:
+			if setErr := service.SetAppOperationError(item.App.ID, err.Error()); setErr != nil {
+				log.Err(setErr).Msgf("Save operation error failed: %s", item.App.IpaName)
+			}
+			t.failOperationProgress(item.App.ID, err)
+			t.trackBatchProgress(item, false, err)
+		default:
+			manager.CleanUploadTempFiles(item.App.IpaPath, item.App.Icon, item.App.CustomIconPath)
+			manager.ReleaseUploadTempFiles(item.App.IpaPath, item.App.Icon, item.App.CustomIconPath)
+			t.handleInstallFailure(item, item.App, err)
+		}
+	}()
+	run(item)
 }
 
 func (t *Task) handleInstallFailure(item TaskItem, v model.InstalledApp, err error) {
@@ -847,10 +885,10 @@ func (t *Task) trackBatchProgress(item TaskItem, success bool, err error) {
 	if success {
 		t.currentBatch.SuccessCount++
 		if isSourceUpdate(item.App) {
-			t.currentBatch.UpdatedApps = append(t.currentBatch.UpdatedApps, i18n.LocalizeF("notify.update_installed", map[string]any{
-				"name":    item.App.DisplayName(),
-				"version": item.App.Source.Version,
-			}))
+			t.currentBatch.UpdatedApps = append(t.currentBatch.UpdatedApps, UpdatedAppInfo{
+				AppName: item.App.DisplayName(),
+				Version: item.App.Source.Version,
+			})
 		}
 	} else {
 		t.currentBatch.FailedApps = append(t.currentBatch.FailedApps, FailedAppInfo{
@@ -893,15 +931,32 @@ func (t *Task) sendBatchNotification(batch *BatchInfo) {
 	if len(batch.FailedApps) > 0 {
 		// Some apps failed, send aggregated failure notification
 		var message strings.Builder
+		apps := make([]string, 0, len(batch.FailedApps))
 		for _, failed := range batch.FailedApps {
+			apps = append(apps, failed.AppName)
 			message.WriteString(i18n.LocalizeF("notify.batch_content", map[string]any{"name": failed.AppName, "error": failed.Error}))
 		}
-		title := i18n.LocalizeF("notify.batch_title", map[string]any{})
-		_ = notify.Send(title, message.String())
+		_ = notify.Send(notify.Notification{
+			Event:   notify.EventRefreshFailed,
+			Title:   i18n.LocalizeF("notify.batch_title", map[string]any{}),
+			Message: message.String(),
+			Apps:    apps,
+		})
 	}
 
 	if len(batch.UpdatedApps) > 0 {
-		_ = notify.Send(i18n.Localize("notify.update_installed_title"), strings.Join(batch.UpdatedApps, ""))
+		var message strings.Builder
+		apps := make([]string, 0, len(batch.UpdatedApps))
+		for _, updated := range batch.UpdatedApps {
+			apps = append(apps, updated.AppName)
+			message.WriteString(i18n.LocalizeF("notify.update_installed", map[string]any{"name": updated.AppName, "version": updated.Version}))
+		}
+		_ = notify.Send(notify.Notification{
+			Event:   notify.EventUpdateInstalled,
+			Title:   i18n.Localize("notify.update_installed_title"),
+			Message: message.String(),
+			Apps:    apps,
+		})
 	}
 }
 
